@@ -5,5 +5,8 @@ public enum BuildingType
     WaterFacility,
     PowerGenerator,
     Hospital,
-    School
+    School,
+    Market,
+    Factory,
+    University
 }

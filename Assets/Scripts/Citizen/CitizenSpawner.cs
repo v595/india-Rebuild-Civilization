@@ -41,6 +41,37 @@ public class CitizenSpawner : MonoBehaviour
         }
     }
 
+    public Citizen SpawnFromRecord(CitizenRecord record, Vector3 homePosition)
+    {
+        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        obj.transform.position = homePosition + Vector3.up * 1f;
+        obj.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+
+        CitizenData data = new CitizenData
+        {
+            citizenName = record.name,
+            age = record.age,
+            job = record.job,
+            health = record.health,
+            happiness = record.happiness,
+            hunger = record.hunger
+        };
+
+        Citizen citizen = obj.AddComponent<Citizen>();
+        citizen.Setup(data, homePosition);
+        AllCitizens.Add(citizen);
+        return citizen;
+    }
+
+    public void ClearAll()
+    {
+        foreach (Citizen c in AllCitizens)
+        {
+            if (c != null) Destroy(c.gameObject);
+        }
+        AllCitizens.Clear();
+    }
+
     string AssignJob()
     {
         Building[] buildings = FindObjectsOfType<Building>();

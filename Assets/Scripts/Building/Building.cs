@@ -7,29 +7,49 @@ public class Building : MonoBehaviour
     public float Condition { get; private set; } = 100f;
 
     private float constructionTimer;
-    private Renderer rend;
+    private Renderer[] renderers;
 
     public void ApplyDamage(float amount)
     {
         Condition = Mathf.Clamp(Condition - amount, 0f, 100f);
-        if (rend != null && IsConstructed)
-        {
-            float t = Condition / 100f;
-            rend.material.color = Color.Lerp(Color.black, Data.color, t);
-        }
+        if (IsConstructed) Tint(Color.Lerp(Color.black, Data.color, Condition / 100f));
     }
 
     public void Setup(BuildingData data)
     {
         Data = data;
-        gameObject.name = data.displayName;
-        rend = GetComponent<Renderer>();
-        if (rend != null)
-        {
-            rend.material.color = data.color * 0.4f;
-        }
-
+        BuildVisual();
+        Tint(data.color * 0.4f);
         EconomyManager.Instance.RegisterBuilding(this);
+        AudioManager.Instance?.PlayBuildSound();
+    }
+
+    // Used when reconstructing a building from a save file — skips cost, construction
+    // timer, and the House->SpawnCitizens side effect (citizens are restored separately).
+    public void SetupFromSave(BuildingData data, float condition, bool constructed)
+    {
+        Data = data;
+        Condition = condition;
+        BuildVisual();
+        IsConstructed = constructed;
+        Tint(constructed ? Color.Lerp(Color.black, data.color, condition / 100f) : data.color * 0.4f);
+        EconomyManager.Instance.RegisterBuilding(this);
+    }
+
+    void BuildVisual()
+    {
+        GameObject visual = BuildingVisualFactory.Create(Data.type, out renderers);
+        visual.transform.SetParent(transform, false);
+        gameObject.name = Data.displayName;
+    }
+
+    void Tint(Color color)
+    {
+        if (renderers == null) return;
+        foreach (Renderer r in renderers)
+        {
+            if (r != null) r.material.color = color;
+        }
     }
 
     void Update()
@@ -46,7 +66,7 @@ public class Building : MonoBehaviour
     void CompleteConstruction()
     {
         IsConstructed = true;
-        if (rend != null) rend.material.color = Data.color;
+        Tint(Data.color);
 
         if (Data.type == BuildingType.House)
         {

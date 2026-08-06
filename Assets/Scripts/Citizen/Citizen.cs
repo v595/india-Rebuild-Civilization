@@ -3,6 +3,7 @@ using UnityEngine;
 public class Citizen : MonoBehaviour
 {
     public CitizenData Data { get; private set; }
+    public Vector3 HomePosition => homePosition;
 
     private Vector3 homePosition;
     private Vector3 wanderTarget;

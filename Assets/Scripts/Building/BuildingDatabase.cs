@@ -37,6 +37,25 @@ public static class BuildingDatabase
                 new Dictionary<ResourceType, float> { { ResourceType.Money, 150f }, { ResourceType.Materials, 30f } },
                 7f, new Color(0.6f, 0f, 0.8f),
                 consumedType: ResourceType.Electricity, consumedAmount: 1f),
+
+            new BuildingData(BuildingType.Market, "Market",
+                new Dictionary<ResourceType, float> { { ResourceType.Money, 120f }, { ResourceType.Materials, 20f } },
+                5f, new Color(1f, 0.6f, 0f),
+                producedType: ResourceType.Money, producedAmount: 4f,
+                consumedType: ResourceType.Materials, consumedAmount: 0.3f),
+
+            new BuildingData(BuildingType.Factory, "Factory",
+                new Dictionary<ResourceType, float> { { ResourceType.Money, 220f }, { ResourceType.Materials, 40f } },
+                8f, new Color(0.5f, 0.5f, 0.5f),
+                producedType: ResourceType.Materials, producedAmount: 4f,
+                consumedType: ResourceType.Electricity, consumedAmount: 2f,
+                requiredTech: "Solar Energy"),
+
+            new BuildingData(BuildingType.University, "University",
+                new Dictionary<ResourceType, float> { { ResourceType.Money, 300f }, { ResourceType.Materials, 60f } },
+                10f, new Color(0.3f, 0f, 0.5f),
+                consumedType: ResourceType.Electricity, consumedAmount: 2f,
+                requiredTech: "AI Systems"),
         };
     }
 

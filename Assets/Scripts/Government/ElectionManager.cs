@@ -100,6 +100,7 @@ public class ElectionManager : MonoBehaviour
     void RunElection()
     {
         LastWinner = ApprovalRating >= 50f ? "You (Mayor)" : "Opposition Candidate";
+        AudioManager.Instance?.PlayElectionChime();
     }
 
     void OnGUI()

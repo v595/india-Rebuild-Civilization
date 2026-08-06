@@ -1,8 +1,8 @@
 using UnityEngine;
 
-// Bridges live gameplay state (EconomyManager, CitizenSpawner) to the SQLite save system.
-// NOTE: only resource totals + population are persisted, not individual building/citizen
-// placement — full-scene restore is a later pass once the DB layer is proven out.
+// Bridges live gameplay state (EconomyManager, buildings, citizens) to the SQLite save
+// system. Full fidelity: building positions/condition and individual citizens are
+// persisted and reconstructed, not just resource totals.
 public class SaveController : MonoBehaviour
 {
     public static SaveController Instance { get; private set; }
@@ -10,8 +10,9 @@ public class SaveController : MonoBehaviour
     private const string DefaultSaveName = "QuickSave";
     private SaveGameRepository saveRepo = new SaveGameRepository();
     private CityStateRepository cityRepo = new CityStateRepository();
+    private BuildingRepository buildingRepo = new BuildingRepository();
+    private CitizenRepository citizenRepo = new CitizenRepository();
     private int playerId = -1;
-    private int activeSaveId = -1;
 
     public string LastActionMessage { get; private set; } = "";
 
@@ -41,20 +42,24 @@ public class SaveController : MonoBehaviour
         return playerId;
     }
 
+    int GetOrCreateSaveSlot(int pid)
+    {
+        var existing = saveRepo.GetSavesForPlayer(pid);
+        var slot = existing.Find(s => s.SaveName == DefaultSaveName);
+        if (slot != null) return slot.SaveId;
+
+        return saveRepo.CreateSave(pid, DefaultSaveName, "Manual", 1, System.DateTime.UtcNow.ToString("yyyy-MM-dd"));
+    }
+
     public void SaveGame()
     {
         int pid = EnsurePlayer();
+        int saveId = GetOrCreateSaveSlot(pid);
 
-        var existing = saveRepo.GetSavesForPlayer(pid);
-        var slot = existing.Find(s => s.SaveName == DefaultSaveName);
-        activeSaveId = slot != null ? slot.SaveId
-            : saveRepo.CreateSave(pid, DefaultSaveName, "Manual", 1, System.DateTime.UtcNow.ToString("yyyy-MM-dd"));
-
-        if (slot != null) activeSaveId = slot.SaveId;
-
+        int population = CitizenSpawner.Instance != null ? CitizenSpawner.Instance.AllCitizens.Count : 0;
         var snapshot = new CityStateSnapshot
         {
-            Population = CitizenSpawner.Instance != null ? CitizenSpawner.Instance.AllCitizens.Count : 0,
+            Population = population,
             Money = EconomyManager.Instance.Get(ResourceType.Money),
             Materials = EconomyManager.Instance.Get(ResourceType.Materials),
             Food = EconomyManager.Instance.Get(ResourceType.Food),
@@ -62,9 +67,15 @@ public class SaveController : MonoBehaviour
             Electricity = EconomyManager.Instance.Get(ResourceType.Electricity),
             DisasterStatus = "None"
         };
-        cityRepo.SaveState(activeSaveId, snapshot);
+        cityRepo.SaveState(saveId, snapshot);
 
-        LastActionMessage = "Game saved.";
+        var buildings = new System.Collections.Generic.List<Building>(FindObjectsOfType<Building>());
+        buildingRepo.SaveBuildings(saveId, buildings);
+
+        if (CitizenSpawner.Instance != null)
+            citizenRepo.SaveCitizens(saveId, CitizenSpawner.Instance.AllCitizens);
+
+        LastActionMessage = $"Game saved ({buildings.Count} buildings, {population} citizens).";
     }
 
     public void LoadGame()
@@ -91,7 +102,28 @@ public class SaveController : MonoBehaviour
         EconomyManager.Instance.Add(ResourceType.Water, snapshot.Water - EconomyManager.Instance.Get(ResourceType.Water));
         EconomyManager.Instance.Add(ResourceType.Electricity, snapshot.Electricity - EconomyManager.Instance.Get(ResourceType.Electricity));
 
-        activeSaveId = slot.SaveId;
-        LastActionMessage = $"Loaded save (pop was {snapshot.Population}). Resources restored.";
+        foreach (Building b in FindObjectsOfType<Building>()) Destroy(b.gameObject);
+        CitizenSpawner.Instance?.ClearAll();
+
+        var buildingRecords = buildingRepo.LoadBuildings(slot.SaveId);
+        foreach (BuildingRecord rec in buildingRecords)
+        {
+            GameObject obj = new GameObject("Building");
+            obj.transform.position = new Vector3(rec.positionX, 0f, rec.positionZ);
+            Building building = obj.AddComponent<Building>();
+            building.SetupFromSave(BuildingDatabase.Get(rec.type), rec.condition, rec.isConstructed);
+        }
+
+        Vector3 spawnAnchor = buildingRecords.Count > 0
+            ? new Vector3(buildingRecords[0].positionX, 0f, buildingRecords[0].positionZ)
+            : Vector3.zero;
+
+        var citizenRecords = citizenRepo.LoadCitizens(slot.SaveId);
+        foreach (CitizenRecord rec in citizenRecords)
+        {
+            CitizenSpawner.Instance?.SpawnFromRecord(rec, spawnAnchor);
+        }
+
+        LastActionMessage = $"Loaded save: {buildingRecords.Count} buildings, {citizenRecords.Count} citizens.";
     }
 }

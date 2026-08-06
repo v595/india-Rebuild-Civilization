@@ -81,7 +81,16 @@ public class CityStateRepository
         };
     }
 
-    private int GetOrCreateCityId(SqliteConnection conn, SqliteTransaction tx, int saveId)
+    public int GetCityId(SqliteConnection conn, int saveId)
+    {
+        using SqliteCommand cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT City_ID FROM Cities WHERE Save_ID = @saveId LIMIT 1;";
+        cmd.Parameters.AddWithValue("@saveId", saveId);
+        object result = cmd.ExecuteScalar();
+        return result != null ? Convert.ToInt32(result) : -1;
+    }
+
+    public int GetOrCreateCityId(SqliteConnection conn, SqliteTransaction tx, int saveId)
     {
         using (SqliteCommand check = conn.CreateCommand())
         {

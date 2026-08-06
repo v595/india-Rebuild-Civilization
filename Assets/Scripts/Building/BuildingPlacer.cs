@@ -24,19 +24,25 @@ public class BuildingPlacer : MonoBehaviour
         return Input.mousePosition.y > Screen.height - 70f;
     }
 
+    bool IsUnlocked(BuildingData data)
+    {
+        if (string.IsNullOrEmpty(data.requiredTech)) return true;
+        return TechManager.Instance != null && TechManager.Instance.IsUnlocked(data.requiredTech);
+    }
+
     void TryPlace(BuildingType type)
     {
         Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
         if (!Physics.Raycast(ray, out RaycastHit hit)) return;
 
         BuildingData data = BuildingDatabase.Get(type);
+        if (!IsUnlocked(data)) return;
         if (!EconomyManager.Instance.CanAfford(data.cost)) return;
 
         EconomyManager.Instance.Spend(data.cost);
 
-        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        obj.transform.position = hit.point + Vector3.up * 0.5f;
-        obj.transform.localScale = new Vector3(2f, 1f, 2f);
+        GameObject obj = new GameObject("Building");
+        obj.transform.position = hit.point;
 
         Building building = obj.AddComponent<Building>();
         building.Setup(data);
@@ -44,12 +50,17 @@ public class BuildingPlacer : MonoBehaviour
 
     void OnGUI()
     {
-        float x = 10f;
-        float y = Screen.height - 60f;
+        float startX = 10f;
+        float x = startX;
+        float y = Screen.height - 115f;
         float w = 140f, h = 50f;
+        int perRow = 6;
+        int i = 0;
 
         foreach (BuildingData b in buildings)
         {
+            if (!IsUnlocked(b)) continue;
+
             bool isSelected = selectedType.HasValue && selectedType.Value == b.type;
             GUI.backgroundColor = isSelected ? Color.cyan : Color.white;
 
@@ -57,7 +68,14 @@ public class BuildingPlacer : MonoBehaviour
             {
                 selectedType = b.type;
             }
+
+            i++;
             x += w + 5f;
+            if (i % perRow == 0)
+            {
+                x = startX;
+                y += h + 5f;
+            }
         }
 
         GUI.backgroundColor = Color.white;

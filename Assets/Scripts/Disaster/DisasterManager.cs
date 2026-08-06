@@ -47,6 +47,7 @@ public class DisasterManager : MonoBehaviour
         {
             warningType = (DisasterType)Random.Range(0, 4);
             warningTimer = warningDurationSeconds;
+            AudioManager.Instance?.PlayDisasterAlert();
         }
 
         if (messageTimer > 0f) messageTimer -= Time.deltaTime;
