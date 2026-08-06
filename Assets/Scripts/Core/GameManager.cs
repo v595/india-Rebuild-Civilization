@@ -16,6 +16,7 @@ public class GameManager : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        DatabaseManager.Init();
     }
 
     public void SetState(GameState newState)
