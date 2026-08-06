@@ -6,6 +6,8 @@ public class BuildingPlacer : MonoBehaviour
     private List<BuildingData> buildings;
     private BuildingType? selectedType;
 
+    private const float ButtonW = 140f, ButtonH = 50f, StartX = 10f, Gap = 5f;
+
     void Start()
     {
         buildings = BuildingDatabase.GetAll();
@@ -13,15 +15,26 @@ public class BuildingPlacer : MonoBehaviour
 
     void Update()
     {
-        if (selectedType.HasValue && Input.GetMouseButtonDown(0) && !IsPointerOverUI())
+        if (!selectedType.HasValue) return;
+
+        if (PlatformInput.TryGetTap(out Vector2 screenPos) && !IsOverToolbar(screenPos))
         {
-            TryPlace(selectedType.Value);
+            TryPlace(selectedType.Value, screenPos);
         }
     }
 
-    bool IsPointerOverUI()
+    int PerRow => Application.isMobilePlatform ? 3 : 6;
+
+    float ToolbarHeight()
     {
-        return Input.mousePosition.y > Screen.height - 70f;
+        int unlockedCount = buildings.FindAll(IsUnlocked).Count;
+        int rows = Mathf.Max(1, Mathf.CeilToInt((float)unlockedCount / PerRow));
+        return rows * (ButtonH + Gap) * PlatformInput.UIScale + Gap * PlatformInput.UIScale;
+    }
+
+    bool IsOverToolbar(Vector2 screenPos)
+    {
+        return screenPos.y < ToolbarHeight();
     }
 
     bool IsUnlocked(BuildingData data)
@@ -30,9 +43,9 @@ public class BuildingPlacer : MonoBehaviour
         return TechManager.Instance != null && TechManager.Instance.IsUnlocked(data.requiredTech);
     }
 
-    void TryPlace(BuildingType type)
+    void TryPlace(BuildingType type, Vector2 screenPos)
     {
-        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+        Ray ray = Camera.main.ScreenPointToRay(screenPos);
         if (!Physics.Raycast(ray, out RaycastHit hit)) return;
 
         BuildingData data = BuildingDatabase.Get(type);
@@ -50,11 +63,13 @@ public class BuildingPlacer : MonoBehaviour
 
     void OnGUI()
     {
-        float startX = 10f;
-        float x = startX;
-        float y = Screen.height - 115f;
-        float w = 140f, h = 50f;
-        int perRow = 6;
+        float scale = PlatformInput.UIScale;
+        GUI.matrix = Matrix4x4.TRS(Vector2.zero, Quaternion.identity, Vector3.one * scale);
+        float screenH = Screen.height / scale;
+
+        float x = StartX;
+        float y = screenH - ToolbarHeight() / scale;
+        int perRow = PerRow;
         int i = 0;
 
         foreach (BuildingData b in buildings)
@@ -64,20 +79,21 @@ public class BuildingPlacer : MonoBehaviour
             bool isSelected = selectedType.HasValue && selectedType.Value == b.type;
             GUI.backgroundColor = isSelected ? Color.cyan : Color.white;
 
-            if (GUI.Button(new Rect(x, y, w, h), b.displayName))
+            if (GUI.Button(new Rect(x, y, ButtonW, ButtonH), b.displayName))
             {
                 selectedType = b.type;
             }
 
             i++;
-            x += w + 5f;
+            x += ButtonW + Gap;
             if (i % perRow == 0)
             {
-                x = startX;
-                y += h + 5f;
+                x = StartX;
+                y += ButtonH + Gap;
             }
         }
 
         GUI.backgroundColor = Color.white;
+        GUI.matrix = Matrix4x4.identity;
     }
 }

@@ -88,16 +88,22 @@ public class DisasterManager : MonoBehaviour
 
     void OnGUI()
     {
+        float scale = PlatformInput.UIScale;
+        GUI.matrix = Matrix4x4.TRS(Vector2.zero, Quaternion.identity, Vector3.one * scale);
+        float screenW = Screen.width / scale;
+
         if (warningType.HasValue)
         {
             GUI.backgroundColor = Color.red;
-            GUI.Box(new Rect(Screen.width / 2f - 200f, 10f, 400f, 40f),
+            GUI.Box(new Rect(screenW / 2f - 200f, 10f, 400f, 40f),
                 $"WARNING: {warningType.Value} incoming in {warningTimer:F0}s!");
             GUI.backgroundColor = Color.white;
         }
         else if (messageTimer > 0f)
         {
-            GUI.Box(new Rect(Screen.width / 2f - 200f, 10f, 400f, 40f), lastDisasterMessage);
+            GUI.Box(new Rect(screenW / 2f - 200f, 10f, 400f, 40f), lastDisasterMessage);
         }
+
+        GUI.matrix = Matrix4x4.identity;
     }
 }

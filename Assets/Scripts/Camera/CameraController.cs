@@ -3,6 +3,7 @@ using UnityEngine;
 public class CameraController : MonoBehaviour
 {
     public float panSpeed = 20f;
+    public float touchPanSpeed = 0.05f;
     public float zoomSpeed = 15f;
     public float minZoom = 10f;
     public float maxZoom = 60f;
@@ -11,6 +12,7 @@ public class CameraController : MonoBehaviour
 
     void Update()
     {
+        PlatformInput.Track();
         HandlePan();
         HandleZoom();
     }
@@ -19,12 +21,15 @@ public class CameraController : MonoBehaviour
     {
         Vector3 move = Vector3.zero;
 
-        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) move.z += 1f;
-        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) move.z -= 1f;
-        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) move.x += 1f;
-        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) move.x -= 1f;
+        Vector2 keyDir = PlatformInput.GetKeyboardPanDirection();
+        move.x += keyDir.x * panSpeed * Time.deltaTime;
+        move.z += keyDir.y * panSpeed * Time.deltaTime;
 
-        Vector3 newPos = transform.position + move * panSpeed * Time.deltaTime;
+        Vector2 touchDelta = PlatformInput.GetTouchPanDelta();
+        move.x -= touchDelta.x * touchPanSpeed;
+        move.z -= touchDelta.y * touchPanSpeed;
+
+        Vector3 newPos = transform.position + move;
         newPos.x = Mathf.Clamp(newPos.x, panLimitX.x, panLimitX.y);
         newPos.z = Mathf.Clamp(newPos.z, panLimitZ.x, panLimitZ.y);
         transform.position = newPos;
@@ -32,11 +37,11 @@ public class CameraController : MonoBehaviour
 
     void HandleZoom()
     {
-        float scroll = Input.GetAxis("Mouse ScrollWheel");
-        if (Mathf.Abs(scroll) > 0.0001f)
+        float zoomDelta = PlatformInput.GetZoomDelta();
+        if (Mathf.Abs(zoomDelta) > 0.0001f)
         {
             Vector3 pos = transform.position;
-            pos.y = Mathf.Clamp(pos.y - scroll * zoomSpeed, minZoom, maxZoom);
+            pos.y = Mathf.Clamp(pos.y - zoomDelta * zoomSpeed, minZoom, maxZoom);
             transform.position = pos;
         }
     }

@@ -13,6 +13,7 @@ public class ElectionManager : MonoBehaviour
     private float electionTimer;
     private List<PolicyData> policies;
     private bool showPanel;
+    public void TogglePanel() => showPanel = !showPanel;
 
     void Awake()
     {
@@ -33,7 +34,7 @@ public class ElectionManager : MonoBehaviour
             RunElection();
         }
 
-        if (Input.GetKeyDown(KeyCode.G)) showPanel = !showPanel;
+        if (!Application.isMobilePlatform && Input.GetKeyDown(KeyCode.G)) TogglePanel();
     }
 
     void UpdateApproval()
@@ -105,10 +106,14 @@ public class ElectionManager : MonoBehaviour
 
     void OnGUI()
     {
-        float x = 10f, y = 70f;
-        GUI.Box(new Rect(x, y, 220f, 30f), $"Approval: {ApprovalRating:F0}%  (G: Government)");
+        float scale = PlatformInput.UIScale;
+        GUI.matrix = Matrix4x4.TRS(Vector2.zero, Quaternion.identity, Vector3.one * scale);
 
-        if (!showPanel) return;
+        float x = 10f, y = 70f;
+        string hint = Application.isMobilePlatform ? "Approval" : "Approval (G: Government)";
+        GUI.Box(new Rect(x, y, 220f, 30f), $"{hint}: {ApprovalRating:F0}%");
+
+        if (!showPanel) { GUI.matrix = Matrix4x4.identity; return; }
 
         float w = 320f, h = 260f;
         GUI.Box(new Rect(x, y + 35f, w, h), "");
@@ -126,5 +131,7 @@ public class ElectionManager : MonoBehaviour
             }
             py += 35f;
         }
+
+        GUI.matrix = Matrix4x4.identity;
     }
 }

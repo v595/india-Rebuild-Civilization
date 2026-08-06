@@ -7,6 +7,7 @@ public class TechManager : MonoBehaviour
 
     private List<TechData> techs;
     private bool showPanel;
+    public void TogglePanel() => showPanel = !showPanel;
 
     void Awake()
     {
@@ -26,7 +27,7 @@ public class TechManager : MonoBehaviour
             }
         }
 
-        if (Input.GetKeyDown(KeyCode.T)) showPanel = !showPanel;
+        if (!Application.isMobilePlatform && Input.GetKeyDown(KeyCode.T)) TogglePanel();
     }
 
     public bool IsUnlocked(string name)
@@ -69,10 +70,14 @@ public class TechManager : MonoBehaviour
 
     void OnGUI()
     {
-        float x = 240f, y = 70f;
-        GUI.Box(new Rect(x, y, 160f, 30f), "T: Research");
+        float scale = PlatformInput.UIScale;
+        GUI.matrix = Matrix4x4.TRS(Vector2.zero, Quaternion.identity, Vector3.one * scale);
 
-        if (!showPanel) return;
+        float x = 240f, y = 70f;
+        if (!Application.isMobilePlatform)
+            GUI.Box(new Rect(x, y, 160f, 30f), "T: Research");
+
+        if (!showPanel) { GUI.matrix = Matrix4x4.identity; return; }
 
         float w = 340f, h = 260f;
         GUI.Box(new Rect(x, y + 35f, w, h), "");
@@ -100,5 +105,7 @@ public class TechManager : MonoBehaviour
             GUI.enabled = true;
             py += 30f;
         }
+
+        GUI.matrix = Matrix4x4.identity;
     }
 }

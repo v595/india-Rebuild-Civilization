@@ -27,9 +27,9 @@ public class CityMapManager : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetMouseButtonDown(0))
+        if (PlatformInput.TryGetTap(out Vector2 screenPos))
         {
-            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+            Ray ray = Camera.main.ScreenPointToRay(screenPos);
             if (Physics.Raycast(ray, out RaycastHit hit))
             {
                 CityMarker cm = hit.collider.GetComponent<CityMarker>();
@@ -42,6 +42,9 @@ public class CityMapManager : MonoBehaviour
     {
         if (selected == null) return;
 
+        float scale = PlatformInput.UIScale;
+        GUI.matrix = Matrix4x4.TRS(Vector2.zero, Quaternion.identity, Vector3.one * scale);
+
         CityData d = selected.Data;
         float w = 260f, h = 150f;
         GUI.Box(new Rect(20f, 20f, w, h), "");
@@ -49,5 +52,7 @@ public class CityMapManager : MonoBehaviour
         GUI.Label(new Rect(30f, 55f, w - 20f, 20f), "Climate: " + d.climate);
         GUI.Label(new Rect(30f, 75f, w - 20f, 20f), "Disaster Risk: " + d.disasterType);
         GUI.Label(new Rect(30f, 95f, w - 20f, 20f), "Resources: " + string.Join(", ", d.resources));
+
+        GUI.matrix = Matrix4x4.identity;
     }
 }
