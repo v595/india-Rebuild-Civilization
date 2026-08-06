@@ -1,0 +1,53 @@
+using UnityEngine;
+
+public class CityMapManager : MonoBehaviour
+{
+    public float markerHeight = 1f;
+    public float markerRadius = 1.5f;
+
+    private CityMarker selected;
+
+    void Start()
+    {
+        SpawnCities();
+    }
+
+    void SpawnCities()
+    {
+        foreach (CityData city in CityDatabase.GetCities())
+        {
+            GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            marker.transform.position = new Vector3(city.mapPosition.x, markerHeight, city.mapPosition.y);
+            marker.transform.localScale = Vector3.one * markerRadius;
+
+            CityMarker cm = marker.AddComponent<CityMarker>();
+            cm.Setup(city);
+        }
+    }
+
+    void Update()
+    {
+        if (Input.GetMouseButtonDown(0))
+        {
+            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+            if (Physics.Raycast(ray, out RaycastHit hit))
+            {
+                CityMarker cm = hit.collider.GetComponent<CityMarker>();
+                if (cm != null) selected = cm;
+            }
+        }
+    }
+
+    void OnGUI()
+    {
+        if (selected == null) return;
+
+        CityData d = selected.Data;
+        float w = 260f, h = 150f;
+        GUI.Box(new Rect(20f, 20f, w, h), "");
+        GUI.Label(new Rect(30f, 25f, w - 20f, 30f), d.cityName);
+        GUI.Label(new Rect(30f, 55f, w - 20f, 20f), "Climate: " + d.climate);
+        GUI.Label(new Rect(30f, 75f, w - 20f, 20f), "Disaster Risk: " + d.disasterType);
+        GUI.Label(new Rect(30f, 95f, w - 20f, 20f), "Resources: " + string.Join(", ", d.resources));
+    }
+}
