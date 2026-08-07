@@ -1,6 +1,5 @@
-using System;
 using System.Collections.Generic;
-using Microsoft.Data.Sqlite;
+using SQLite;
 
 public class SaveGameRecord
 {
@@ -14,61 +13,65 @@ public class SaveGameRecord
     public long PlayTimeSeconds;
 }
 
-// CRUD for save slots. Follow this pattern (open conn -> parameterized SqliteCommand
-// -> transaction for multi-statement writes) when adding repositories for other tables.
+// CRUD for save slots. Follow this pattern (open conn -> parameterized Execute/Query
+// -> BeginTransaction/Commit for multi-statement writes) when adding repositories for other tables.
 public class SaveGameRepository
 {
     private DatabaseManager Db => DatabaseManager.Instance;
 
     public int CreateSave(int playerId, string saveName, string saveType, int gameYear, string currentDate)
     {
-        using SqliteConnection conn = Db.OpenConnection();
-        using SqliteCommand cmd = conn.CreateCommand();
-        cmd.CommandText = @"INSERT INTO SaveGames
+        using SQLiteConnection conn = Db.OpenConnection();
+        conn.Execute(@"INSERT INTO SaveGames
             (Player_ID, Save_Name, Save_Type, Game_Year, Current_Date)
-            VALUES (@playerId, @saveName, @saveType, @gameYear, @currentDate);
-            SELECT last_insert_rowid();";
-        cmd.Parameters.AddWithValue("@playerId", playerId);
-        cmd.Parameters.AddWithValue("@saveName", saveName);
-        cmd.Parameters.AddWithValue("@saveType", saveType);
-        cmd.Parameters.AddWithValue("@gameYear", gameYear);
-        cmd.Parameters.AddWithValue("@currentDate", currentDate);
-        return Convert.ToInt32(cmd.ExecuteScalar());
+            VALUES (?, ?, ?, ?, ?);",
+            playerId, saveName, saveType, gameYear, currentDate);
+        return conn.ExecuteScalar<int>("SELECT last_insert_rowid();");
     }
 
     public List<SaveGameRecord> GetSavesForPlayer(int playerId)
     {
-        var results = new List<SaveGameRecord>();
-        using SqliteConnection conn = Db.OpenConnection();
-        using SqliteCommand cmd = conn.CreateCommand();
-        cmd.CommandText = @"SELECT Save_ID, Player_ID, Save_Name, Save_Type, Save_Date,
-                                    Game_Year, Current_Date, Play_Time_Seconds
-                             FROM SaveGames WHERE Player_ID = @playerId
-                             ORDER BY Save_Date DESC;";
-        cmd.Parameters.AddWithValue("@playerId", playerId);
+        using SQLiteConnection conn = Db.OpenConnection();
+        var rows = conn.Query<SaveGameRow>(@"SELECT Save_ID AS SaveIdValue, Player_ID AS PlayerIdValue, Save_Name AS SaveNameValue,
+                                    Save_Type AS SaveTypeValue, Save_Date AS SaveDateValue,
+                                    Game_Year AS GameYearValue, Current_Date AS CurrentDateValue, Play_Time_Seconds AS PlayTimeSecondsValue
+                             FROM SaveGames WHERE Player_ID = ?
+                             ORDER BY Save_Date DESC;", playerId);
 
-        using SqliteDataReader reader = cmd.ExecuteReader();
-        while (reader.Read())
+        var results = new List<SaveGameRecord>();
+        foreach (SaveGameRow row in rows)
         {
             results.Add(new SaveGameRecord
             {
-                SaveId = reader.GetInt32(0),
-                PlayerId = reader.GetInt32(1),
-                SaveName = reader.GetString(2),
-                SaveType = reader.GetString(3),
-                SaveDate = reader.GetString(4),
-                GameYear = reader.GetInt32(5),
-                CurrentDate = reader.GetString(6),
-                PlayTimeSeconds = reader.GetInt64(7)
+                SaveId = row.SaveIdValue,
+                PlayerId = row.PlayerIdValue,
+                SaveName = row.SaveNameValue,
+                SaveType = row.SaveTypeValue,
+                SaveDate = row.SaveDateValue,
+                GameYear = row.GameYearValue,
+                CurrentDate = row.CurrentDateValue,
+                PlayTimeSeconds = row.PlayTimeSecondsValue
             });
         }
         return results;
     }
 
+    private class SaveGameRow
+    {
+        public int SaveIdValue { get; set; }
+        public int PlayerIdValue { get; set; }
+        public string SaveNameValue { get; set; }
+        public string SaveTypeValue { get; set; }
+        public string SaveDateValue { get; set; }
+        public int GameYearValue { get; set; }
+        public string CurrentDateValue { get; set; }
+        public long PlayTimeSecondsValue { get; set; }
+    }
+
     public void DeleteSave(int saveId)
     {
-        using SqliteConnection conn = Db.OpenConnection();
-        Db.Execute(conn, "DELETE FROM SaveGames WHERE Save_ID = @id;", null, ("@id", saveId));
+        using SQLiteConnection conn = Db.OpenConnection();
+        conn.Execute("DELETE FROM SaveGames WHERE Save_ID = ?;", saveId);
     }
 
     public string BackupSave()
@@ -85,10 +88,7 @@ public class SaveGameRepository
     {
         if (!Db.CheckIntegrity()) return false;
 
-        using SqliteConnection conn = Db.OpenConnection();
-        using SqliteCommand cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM SaveGames WHERE Save_ID = @id;";
-        cmd.Parameters.AddWithValue("@id", saveId);
-        return Convert.ToInt32(cmd.ExecuteScalar()) == 1;
+        using SQLiteConnection conn = Db.OpenConnection();
+        return conn.ExecuteScalar<int>("SELECT COUNT(*) FROM SaveGames WHERE Save_ID = ?;", saveId) == 1;
     }
 }

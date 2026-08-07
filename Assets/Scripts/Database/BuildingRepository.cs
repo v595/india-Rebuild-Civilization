@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Microsoft.Data.Sqlite;
+using SQLite;
 
 public class BuildingRecord
 {
@@ -17,62 +17,63 @@ public class BuildingRepository
 
     public void SaveBuildings(int saveId, List<Building> buildings)
     {
-        using SqliteConnection conn = Db.OpenConnection();
-        using SqliteTransaction tx = conn.BeginTransaction();
-
-        int cityId = cityRepo.GetOrCreateCityId(conn, tx, saveId);
-
-        using (SqliteCommand del = conn.CreateCommand())
+        using SQLiteConnection conn = Db.OpenConnection();
+        conn.BeginTransaction();
+        try
         {
-            del.Transaction = tx;
-            del.CommandText = "DELETE FROM Buildings WHERE City_ID = @cityId;";
-            del.Parameters.AddWithValue("@cityId", cityId);
-            del.ExecuteNonQuery();
-        }
+            int cityId = cityRepo.GetOrCreateCityId(conn, saveId);
 
-        foreach (Building b in buildings)
+            conn.Execute("DELETE FROM Buildings WHERE City_ID = ?;", cityId);
+
+            foreach (Building b in buildings)
+            {
+                if (b == null) continue;
+                conn.Execute(@"INSERT INTO Buildings (City_ID, Building_Type, Position_X, Position_Y, Condition, Is_Constructed)
+                    VALUES (?, ?, ?, ?, ?, ?);",
+                    cityId, b.Data.type.ToString(), b.transform.position.x, b.transform.position.z,
+                    b.Condition, b.IsConstructed ? 1 : 0);
+            }
+
+            conn.Commit();
+        }
+        catch
         {
-            if (b == null) continue;
-            using SqliteCommand cmd = conn.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = @"INSERT INTO Buildings (City_ID, Building_Type, Position_X, Position_Y, Condition, Is_Constructed)
-                VALUES (@cityId, @type, @x, @y, @condition, @constructed);";
-            cmd.Parameters.AddWithValue("@cityId", cityId);
-            cmd.Parameters.AddWithValue("@type", b.Data.type.ToString());
-            cmd.Parameters.AddWithValue("@x", b.transform.position.x);
-            cmd.Parameters.AddWithValue("@y", b.transform.position.z);
-            cmd.Parameters.AddWithValue("@condition", b.Condition);
-            cmd.Parameters.AddWithValue("@constructed", b.IsConstructed ? 1 : 0);
-            cmd.ExecuteNonQuery();
+            conn.Rollback();
+            throw;
         }
-
-        tx.Commit();
     }
 
     public List<BuildingRecord> LoadBuildings(int saveId)
     {
         var results = new List<BuildingRecord>();
-        using SqliteConnection conn = Db.OpenConnection();
+        using SQLiteConnection conn = Db.OpenConnection();
         int cityId = cityRepo.GetCityId(conn, saveId);
         if (cityId == -1) return results;
 
-        using SqliteCommand cmd = conn.CreateCommand();
-        cmd.CommandText = @"SELECT Building_Type, Position_X, Position_Y, Condition, Is_Constructed
-                             FROM Buildings WHERE City_ID = @cityId;";
-        cmd.Parameters.AddWithValue("@cityId", cityId);
+        var rows = conn.Query<BuildingRow>(@"SELECT Building_Type AS TypeName, Position_X AS PositionX, Position_Y AS PositionZ,
+                             Condition AS ConditionValue, Is_Constructed AS IsConstructedValue
+                             FROM Buildings WHERE City_ID = ?;", cityId);
 
-        using SqliteDataReader reader = cmd.ExecuteReader();
-        while (reader.Read())
+        foreach (BuildingRow row in rows)
         {
             results.Add(new BuildingRecord
             {
-                type = (BuildingType)System.Enum.Parse(typeof(BuildingType), reader.GetString(0)),
-                positionX = (float)reader.GetDouble(1),
-                positionZ = (float)reader.GetDouble(2),
-                condition = (float)reader.GetDouble(3),
-                isConstructed = reader.GetInt32(4) == 1
+                type = (BuildingType)System.Enum.Parse(typeof(BuildingType), row.TypeName),
+                positionX = row.PositionX,
+                positionZ = row.PositionZ,
+                condition = row.ConditionValue,
+                isConstructed = row.IsConstructedValue == 1
             });
         }
         return results;
+    }
+
+    private class BuildingRow
+    {
+        public string TypeName { get; set; }
+        public float PositionX { get; set; }
+        public float PositionZ { get; set; }
+        public float ConditionValue { get; set; }
+        public int IsConstructedValue { get; set; }
     }
 }

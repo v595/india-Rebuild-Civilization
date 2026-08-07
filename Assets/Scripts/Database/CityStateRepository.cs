@@ -1,5 +1,4 @@
-using System;
-using Microsoft.Data.Sqlite;
+using SQLite;
 
 public class CityStateSnapshot
 {
@@ -20,93 +19,80 @@ public class CityStateRepository
 
     public void SaveState(int saveId, CityStateSnapshot snapshot)
     {
-        using SqliteConnection conn = Db.OpenConnection();
-        using SqliteTransaction tx = conn.BeginTransaction();
-
-        int cityId = GetOrCreateCityId(conn, tx, saveId);
-
-        using (SqliteCommand cmd = conn.CreateCommand())
+        using SQLiteConnection conn = Db.OpenConnection();
+        conn.BeginTransaction();
+        try
         {
-            cmd.Transaction = tx;
-            cmd.CommandText = @"UPDATE Cities SET Population = @pop, Disaster_Status = @status WHERE City_ID = @cityId;";
-            cmd.Parameters.AddWithValue("@pop", snapshot.Population);
-            cmd.Parameters.AddWithValue("@status", snapshot.DisasterStatus ?? "None");
-            cmd.Parameters.AddWithValue("@cityId", cityId);
-            cmd.ExecuteNonQuery();
-        }
+            int cityId = GetOrCreateCityId(conn, saveId);
 
-        using (SqliteCommand cmd = conn.CreateCommand())
-        {
-            cmd.Transaction = tx;
-            cmd.CommandText = @"INSERT INTO Resources (City_ID, Food, Water, Energy, Money, Steel)
-                VALUES (@cityId, @food, @water, @energy, @money, @materials)
+            conn.Execute(
+                "UPDATE Cities SET Population = ?, Disaster_Status = ? WHERE City_ID = ?;",
+                snapshot.Population, snapshot.DisasterStatus ?? "None", cityId);
+
+            conn.Execute(@"INSERT INTO Resources (City_ID, Food, Water, Energy, Money, Steel)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(City_ID) DO UPDATE SET
                     Food = excluded.Food, Water = excluded.Water, Energy = excluded.Energy,
-                    Money = excluded.Money, Steel = excluded.Steel;";
-            cmd.Parameters.AddWithValue("@cityId", cityId);
-            cmd.Parameters.AddWithValue("@food", snapshot.Food);
-            cmd.Parameters.AddWithValue("@water", snapshot.Water);
-            cmd.Parameters.AddWithValue("@energy", snapshot.Electricity);
-            cmd.Parameters.AddWithValue("@money", snapshot.Money);
-            cmd.Parameters.AddWithValue("@materials", snapshot.Materials);
-            cmd.ExecuteNonQuery();
-        }
+                    Money = excluded.Money, Steel = excluded.Steel;",
+                cityId, snapshot.Food, snapshot.Water, snapshot.Electricity, snapshot.Money, snapshot.Materials);
 
-        tx.Commit();
+            conn.Commit();
+        }
+        catch
+        {
+            conn.Rollback();
+            throw;
+        }
     }
 
     public CityStateSnapshot LoadState(int saveId)
     {
-        using SqliteConnection conn = Db.OpenConnection();
-        using SqliteCommand cmd = conn.CreateCommand();
-        cmd.CommandText = @"SELECT c.Population, c.Disaster_Status, r.Food, r.Water, r.Energy, r.Money, r.Steel
+        using SQLiteConnection conn = Db.OpenConnection();
+        var rows = conn.Query<CityStateRow>(@"SELECT c.Population AS Population, c.Disaster_Status AS DisasterStatus,
+                             r.Food AS Food, r.Water AS Water, r.Energy AS Electricity, r.Money AS Money, r.Steel AS Materials
                              FROM Cities c
                              LEFT JOIN Resources r ON r.City_ID = c.City_ID
-                             WHERE c.Save_ID = @saveId
-                             LIMIT 1;";
-        cmd.Parameters.AddWithValue("@saveId", saveId);
+                             WHERE c.Save_ID = ?
+                             LIMIT 1;", saveId);
 
-        using SqliteDataReader reader = cmd.ExecuteReader();
-        if (!reader.Read()) return null;
+        if (rows.Count == 0) return null;
+        CityStateRow row = rows[0];
 
         return new CityStateSnapshot
         {
-            Population = reader.GetInt32(0),
-            DisasterStatus = reader.IsDBNull(1) ? "None" : reader.GetString(1),
-            Food = reader.IsDBNull(2) ? 0 : (float)reader.GetDouble(2),
-            Water = reader.IsDBNull(3) ? 0 : (float)reader.GetDouble(3),
-            Electricity = reader.IsDBNull(4) ? 0 : (float)reader.GetDouble(4),
-            Money = reader.IsDBNull(5) ? 0 : (float)reader.GetDouble(5),
-            Materials = reader.IsDBNull(6) ? 0 : (float)reader.GetDouble(6),
+            Population = row.Population,
+            DisasterStatus = row.DisasterStatus ?? "None",
+            Food = row.Food,
+            Water = row.Water,
+            Electricity = row.Electricity,
+            Money = row.Money,
+            Materials = row.Materials,
         };
     }
 
-    public int GetCityId(SqliteConnection conn, int saveId)
+    private class CityStateRow
     {
-        using SqliteCommand cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT City_ID FROM Cities WHERE Save_ID = @saveId LIMIT 1;";
-        cmd.Parameters.AddWithValue("@saveId", saveId);
-        object result = cmd.ExecuteScalar();
-        return result != null ? Convert.ToInt32(result) : -1;
+        public int Population { get; set; }
+        public string DisasterStatus { get; set; }
+        public float Food { get; set; }
+        public float Water { get; set; }
+        public float Electricity { get; set; }
+        public float Money { get; set; }
+        public float Materials { get; set; }
     }
 
-    public int GetOrCreateCityId(SqliteConnection conn, SqliteTransaction tx, int saveId)
+    public int GetCityId(SQLiteConnection conn, int saveId)
     {
-        using (SqliteCommand check = conn.CreateCommand())
-        {
-            check.Transaction = tx;
-            check.CommandText = "SELECT City_ID FROM Cities WHERE Save_ID = @saveId LIMIT 1;";
-            check.Parameters.AddWithValue("@saveId", saveId);
-            object result = check.ExecuteScalar();
-            if (result != null) return Convert.ToInt32(result);
-        }
+        return conn.ExecuteScalar<int?>("SELECT City_ID FROM Cities WHERE Save_ID = ? LIMIT 1;", saveId) ?? -1;
+    }
 
-        using SqliteCommand insert = conn.CreateCommand();
-        insert.Transaction = tx;
-        insert.CommandText = @"INSERT INTO Cities (Save_ID, City_Name, State_Name, Climate_Type)
-            VALUES (@saveId, 'Player City', 'India', 'Mixed');
-            SELECT last_insert_rowid();";
-        insert.Parameters.AddWithValue("@saveId", saveId);
-        return Convert.ToInt32(insert.ExecuteScalar());
+    public int GetOrCreateCityId(SQLiteConnection conn, int saveId)
+    {
+        int? existing = conn.ExecuteScalar<int?>("SELECT City_ID FROM Cities WHERE Save_ID = ? LIMIT 1;", saveId);
+        if (existing.HasValue) return existing.Value;
+
+        conn.Execute(@"INSERT INTO Cities (Save_ID, City_Name, State_Name, Climate_Type)
+            VALUES (?, 'Player City', 'India', 'Mixed');", saveId);
+        return conn.ExecuteScalar<int>("SELECT last_insert_rowid();");
     }
 }
