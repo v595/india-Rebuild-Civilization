@@ -27,6 +27,7 @@ public class CitizenSpawner : MonoBehaviour
             GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             obj.transform.position = position + Vector3.up * 1f;
             obj.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+            obj.GetComponent<Renderer>().material = MaterialUtil.CreateDefault(Color.white);
 
             CitizenData data = new CitizenData
             {
@@ -46,6 +47,7 @@ public class CitizenSpawner : MonoBehaviour
         GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         obj.transform.position = homePosition + Vector3.up * 1f;
         obj.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+        obj.GetComponent<Renderer>().material = MaterialUtil.CreateDefault(Color.white);
 
         CitizenData data = new CitizenData
         {

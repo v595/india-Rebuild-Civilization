@@ -19,6 +19,7 @@ public class CityMapManager : MonoBehaviour
             GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             marker.transform.position = new Vector3(city.mapPosition.x, markerHeight, city.mapPosition.y);
             marker.transform.localScale = Vector3.one * markerRadius;
+            marker.GetComponent<Renderer>().material = MaterialUtil.CreateDefault(Color.white);
 
             CityMarker cm = marker.AddComponent<CityMarker>();
             cm.Setup(city);

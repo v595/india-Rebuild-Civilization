@@ -26,6 +26,7 @@ public static class BuildingVisualFactory
         GameObject body = GameObject.CreatePrimitive(shape);
         body.transform.SetParent(parent);
         body.name = "Body";
+        body.GetComponent<Renderer>().material = MaterialUtil.CreateDefault(Color.white);
 
         Vector3 scale = type switch
         {
@@ -99,6 +100,7 @@ public static class BuildingVisualFactory
 
         accent.name = "Accent";
         accent.transform.SetParent(parent);
+        accent.GetComponent<Renderer>().material = MaterialUtil.CreateDefault(Color.white);
         Object.Destroy(accent.GetComponent<Collider>());
         return accent;
     }

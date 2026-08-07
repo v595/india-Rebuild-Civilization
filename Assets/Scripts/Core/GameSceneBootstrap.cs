@@ -16,6 +16,7 @@ public class GameSceneBootstrap : MonoBehaviour
         GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
         ground.name = "Terrain";
         ground.transform.localScale = new Vector3(terrainSize.x / 10f, 1f, terrainSize.y / 10f);
+        ground.GetComponent<Renderer>().material = MaterialUtil.CreateDefault(new Color(0.35f, 0.5f, 0.3f));
     }
 
     void CreateLight()
